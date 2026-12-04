@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowUpRight, Download, Mail, Menu, X, Code2, Database, Server, Layers3, CheckCircle2 } from 'lucide-react';
 import ParticlePortrait from './components/ParticlePortrait';
@@ -6,6 +6,7 @@ import './styles.css';
 import './project-scroll.css';
 import './particle-hero-intro.css';
 
+const desktopProjectsQuery = '(min-width: 981px)';
 const baseUrl = import.meta.env.BASE_URL;
 
 const projects = [
@@ -47,12 +48,14 @@ const skills = [
 
 function App() {
   const [open, setOpen] = useState(false);
+  const menuButton = useRef(null);
   const [activeProject, setActiveProject] = useState(0);
+  const [desktopProjects, setDesktopProjects] = useState(() => window.matchMedia(desktopProjectsQuery).matches);
   const nav = ['Home', 'About', 'Projects', 'Contact'];
   const resumeUrl = `${baseUrl}resume.html`;
 
   const go = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById(id)?.scrollIntoView();
     setOpen(false);
   };
 
@@ -69,21 +72,12 @@ function App() {
     );
     revealItems.forEach((item) => observer.observe(item));
 
-    const projectItems = document.querySelectorAll('.project-story-item');
-    const projectObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const index = Number(entry.target.dataset.projectIndex);
-            if (Number.isInteger(index)) setActiveProject(index);
-          }
-        });
-      },
-      { rootMargin: '-42% 0px -42% 0px', threshold: 0 }
-    );
-    projectItems.forEach((item) => projectObserver.observe(item));
+    const projectLayout = window.matchMedia(desktopProjectsQuery);
+    const updateProjectLayout = () => setDesktopProjects(projectLayout.matches);
+    projectLayout.addEventListener('change', updateProjectLayout);
 
     const onPointerMove = (event) => {
+      if (event.pointerType !== 'mouse') return;
       document.documentElement.style.setProperty('--mx', `${event.clientX}px`);
       document.documentElement.style.setProperty('--my', `${event.clientY}px`);
     };
@@ -91,10 +85,43 @@ function App() {
 
     return () => {
       observer.disconnect();
-      projectObserver.disconnect();
+      projectLayout.removeEventListener('change', updateProjectLayout);
       window.removeEventListener('pointermove', onPointerMove);
     };
   }, []);
+
+  useEffect(() => {
+    if (!desktopProjects) return;
+    const projectItems = document.querySelectorAll('.project-story-item');
+    let observer;
+    const observeProjects = () => {
+      observer?.disconnect();
+      const inset = Math.round(window.innerHeight * .42);
+      observer = new IntersectionObserver((entries) => {
+        const visible = entries.find((entry) => entry.isIntersecting);
+        if (visible) setActiveProject(Number(visible.target.dataset.projectIndex));
+      }, { rootMargin: `-${inset}px 0px` });
+      projectItems.forEach((item) => observer.observe(item));
+    };
+
+    observeProjects();
+    window.addEventListener('resize', observeProjects);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', observeProjects);
+    };
+  }, [desktopProjects]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (event) => {
+      if (event.key !== 'Escape' || !menuButton.current?.getClientRects().length) return;
+      setOpen(false);
+      menuButton.current.focus();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [open]);
 
   const active = projects[activeProject];
 
@@ -104,22 +131,22 @@ function App() {
       <div className="grain" aria-hidden="true" />
 
       <header className="nav-wrap">
-        <nav className="nav container">
+        <nav className="nav container" aria-label="Main navigation">
           <button className="brand" onClick={() => navTarget('Home')} aria-label="Go to home">
             <span>Jafar Khandu</span>
           </button>
 
-          <div className={`nav-links ${open ? 'open' : ''}`}>
+          <button ref={menuButton} className="menu-btn" onClick={() => setOpen(!open)} aria-label="Toggle navigation" aria-expanded={open} aria-controls="main-navigation">
+            {open ? <X /> : <Menu />}
+          </button>
+
+          <div id="main-navigation" className={`nav-links ${open ? 'open' : ''}`}>
             {nav.map((item) => (
               <button key={item} onClick={() => navTarget(item)}>{item}</button>
             ))}
-            <a href={resumeUrl} target="_blank" rel="noreferrer"><Download size={14} /> Résumé</a>
+            <a href={resumeUrl} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}><Download size={14} /> Résumé</a>
             <button className="nav-cta" onClick={() => go('contact')}>Start a project</button>
           </div>
-
-          <button className="menu-btn" onClick={() => setOpen(!open)} aria-label="Toggle navigation" aria-expanded={open}>
-            {open ? <X /> : <Menu />}
-          </button>
         </nav>
       </header>
 
@@ -150,27 +177,38 @@ function App() {
           </div>
 
           <div className="projects-story">
-            <div className="project-stage-wrap">
-              <div className="project-stage" aria-live="polite">
-                <div className="project-stage-inner">
-                  <img
-                    key={active.image}
-                    className="project-image"
-                    src={active.image}
-                    alt={`${active.title} project preview`}
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <div className="project-image-overlay" aria-hidden="true" />
-                  <span className="visual-label">{active.category}</span>
-                  <strong className="project-number">{active.number}</strong>
+            {desktopProjects && (
+              <div className="project-stage-wrap">
+                <div className="project-stage" aria-live="polite">
+                  <div className="project-stage-inner">
+                    <img
+                      key={active.image}
+                      className="project-image"
+                      src={active.image}
+                      alt={`${active.title} project preview`}
+                      loading="eager"
+                      decoding="async"
+                    />
+                    <div className="project-image-overlay" aria-hidden="true" />
+                    <span className="visual-label">{active.category}</span>
+                    <strong className="project-number">{active.number}</strong>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="project-story-copy">
               {projects.map((project, index) => (
                 <article className="project-story-item" data-project-index={index} key={project.title}>
+                  {!desktopProjects && (
+                    <img
+                      className="project-inline-image"
+                      src={project.image}
+                      alt={`${project.title} project preview`}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )}
                   <div className="project-copy">
                     <div className="project-meta"><span>{project.number}</span><span>{project.category}</span></div>
                     <h3>{project.title}</h3>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
 const BASE_URL = import.meta.env.BASE_URL;
 const IMAGE_SRC = `${BASE_URL}profile-cutout.png`;
@@ -20,7 +20,7 @@ const easeOutBack = (value) => {
 };
 const getRandomChar = () => RANDOM_CHARS[Math.floor(Math.random() * RANDOM_CHARS.length)];
 
-export default function ParticlePortrait() {
+function ParticlePortrait() {
   const heroRef = useRef(null);
   const canvasRef = useRef(null);
   const headingRef = useRef(null);
@@ -37,7 +37,8 @@ export default function ParticlePortrait() {
     if (!context) return undefined;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const mobileQuery = window.matchMedia('(max-width: 699px)');
+    const mobileQuery = window.matchMedia('(max-width: 700px), (pointer: coarse)');
+    const compactLayout = window.matchMedia('(max-width: 980px), (max-height: 740px)');
     const letters = Array.from(heading.querySelectorAll('.portfolio-letter'));
 
     let width = 1;
@@ -52,6 +53,7 @@ export default function ParticlePortrait() {
     let lastScramble = 0;
     let skipped = reduceMotion;
     let imageFailed = false;
+    let visible = true;
     let pointer = { x: -1000, y: -1000, active: false };
 
     const setLettersRevealed = () => {
@@ -88,7 +90,7 @@ export default function ParticlePortrait() {
 
       const gap = mobileQuery.matches ? MOBILE_GAP : DESKTOP_GAP;
       const maxParticles = mobileQuery.matches ? MAX_MOBILE_PARTICLES : MAX_DESKTOP_PARTICLES;
-      const availableHeight = Math.max(180, height * 0.8);
+      const availableHeight = compactLayout.matches ? height * .78 : Math.max(180, height * .8);
       const availableWidth = Math.min(width * 0.86, availableHeight * 0.93);
       const sourceWidth = image.naturalWidth || image.width;
       const sourceHeight = image.naturalHeight || image.height;
@@ -107,7 +109,7 @@ export default function ParticlePortrait() {
       sampleContext.drawImage(image, 0, 0, drawWidth, drawHeight);
       const pixels = sampleContext.getImageData(0, 0, drawWidth, drawHeight).data;
       const offsetX = (width - drawWidth) / 2;
-      const offsetY = height - drawHeight;
+      const offsetY = height - drawHeight - (compactLayout.matches ? height * .12 : 0);
       const sampled = [];
 
       for (let y = 0; y < drawHeight; y += gap) {
@@ -170,6 +172,7 @@ export default function ParticlePortrait() {
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       targets = createTargets();
       createParticles();
+      if (reduceMotion) draw(performance.now());
     };
 
     const settleInstantly = () => {
@@ -186,7 +189,7 @@ export default function ParticlePortrait() {
       if (fallback) fallback.classList.toggle('is-visible', imageFailed);
     };
 
-    const animate = (now) => {
+    const draw = (now) => {
       const elapsed = skipped ? FINAL_TIME : (now - startedAt) / 1000;
       const portraitProgress = clamp((elapsed - HEADING_SETTLE) / PORTRAIT_DURATION, 0, 1);
       const portraitEase = easeOutCubic(portraitProgress);
@@ -210,12 +213,12 @@ export default function ParticlePortrait() {
         let nextX = particle.x + (targetX - particle.x) * eased;
         let nextY = particle.y + (targetY - particle.y) * eased;
 
-        if (skipped || portraitProgress >= 1) {
+        if (!reduceMotion && (skipped || portraitProgress >= 1)) {
           nextX += Math.sin(now * 0.002 + particle.delay * 9) * 0.7;
           nextY += Math.cos(now * 0.0018 + particle.delay * 7) * 0.7;
         }
 
-        if (!mobileQuery.matches && pointer.active && (skipped || portraitProgress >= 1)) {
+        if (!reduceMotion && !mobileQuery.matches && pointer.active && (skipped || portraitProgress >= 1)) {
           const dx = nextX - pointer.x;
           const dy = nextY - pointer.y;
           const distance = Math.hypot(dx, dy);
@@ -240,9 +243,22 @@ export default function ParticlePortrait() {
       });
 
       context.globalAlpha = 1;
-      if (fallback) fallback.classList.toggle('is-visible', imageFailed);
+    };
+
+    const animate = (now) => {
+      draw(now);
       frameId = window.requestAnimationFrame(animate);
     };
+
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      if (visible === entry.isIntersecting) return;
+      visible = entry.isIntersecting;
+      if (visible && !reduceMotion && !imageFailed) {
+        frameId = window.requestAnimationFrame(animate);
+      } else {
+        window.cancelAnimationFrame(frameId);
+      }
+    });
 
     const onPointerMove = (event) => {
       const rect = canvas.getBoundingClientRect();
@@ -265,6 +281,7 @@ export default function ParticlePortrait() {
     };
     image.onerror = () => {
       imageFailed = true;
+      window.cancelAnimationFrame(frameId);
       resize();
       settleInstantly();
     };
@@ -272,7 +289,8 @@ export default function ParticlePortrait() {
 
     resize();
     hero.dataset.stage = reduceMotion ? 'final' : 'drop';
-    letters.forEach((letter) => { letter.textContent = getRandomChar(); });
+    if (reduceMotion) settleInstantly();
+    else letters.forEach((letter) => { letter.textContent = getRandomChar(); });
 
     canvas.addEventListener('pointermove', onPointerMove, { passive: true });
     canvas.addEventListener('pointerleave', onPointerLeave, { passive: true });
@@ -282,9 +300,15 @@ export default function ParticlePortrait() {
     window.addEventListener('click', onSkip, { passive: true });
 
     startedAt = performance.now();
-    frameId = window.requestAnimationFrame(animate);
+    if (!reduceMotion) {
+      visibilityObserver.observe(hero);
+      frameId = window.requestAnimationFrame(animate);
+    }
 
     return () => {
+      visibilityObserver.disconnect();
+      image.onload = null;
+      image.onerror = null;
       window.clearTimeout(resizeTimer);
       if (frameId) window.cancelAnimationFrame(frameId);
       canvas.removeEventListener('pointermove', onPointerMove);
@@ -323,3 +347,5 @@ export default function ParticlePortrait() {
     </div>
   );
 }
+
+export default memo(ParticlePortrait);

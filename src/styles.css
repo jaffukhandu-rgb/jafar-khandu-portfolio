@@ -21,13 +21,13 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); overflow-x: hidden; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); }
 body, button, a { font: inherit; }
 button, a { color: inherit; }
 button { cursor: pointer; }
 a { text-decoration: none; }
-.site-shell { position: relative; min-height: 100vh; overflow: clip; background: var(--bg); }
+.site-shell { position: relative; min-height: 100vh; background: var(--bg); }
 .container { width: min(calc(100% - 64px), var(--max)); margin-inline: auto; }
 
 .ambient-glow {

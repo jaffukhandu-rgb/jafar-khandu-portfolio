@@ -11,11 +11,12 @@
     align-items: start;
   }
 
+  .project-inline-image { display: none; }
+
   .project-stage-wrap {
     position: sticky;
-    top: 132px;
-    height: calc(100vh - 164px);
-    min-height: 560px;
+    top: clamp(86px, 18vh, 132px);
+    height: calc(100svh - clamp(118px, 22vh, 164px));
     align-self: start;
   }
 
@@ -192,51 +193,34 @@
   }
 
   .project-stage-wrap {
-    position: sticky;
-    top: 96px;
-    z-index: 1;
-    height: min(72vw, 430px);
-    min-height: 280px;
-    margin-bottom: 0;
-    pointer-events: none;
-  }
-
-  .project-stage-inner {
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-    border-radius: 22px;
-  }
-
-  .project-image {
-    padding: 10px;
-  }
-
-  .project-stage-inner .visual-label {
-    top: 18px;
-    left: 18px;
-  }
-
-  .project-stage-inner .project-number {
-    right: 18px;
-    bottom: 14px;
+    display: none;
   }
 
   .project-story-copy {
-    position: relative;
-    z-index: 2;
+    display: grid;
+    gap: clamp(42px, 8vw, 76px);
   }
 
   .project-story-item {
-    min-height: 78vh;
-    display: flex;
-    align-items: center;
-    padding-block: 12vh;
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .project-inline-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    padding: clamp(8px, 2vw, 18px);
+    border: 1px solid rgba(208, 198, 255, .16);
+    border-radius: 22px;
+    background: radial-gradient(ellipse at center, #211939, #0a0818);
   }
 
   .project-story-item .project-copy {
-    position: static;
-    min-height: 0;
-    padding: 24px 0;
+    max-width: 65ch;
+    overflow-wrap: anywhere;
   }
 }
